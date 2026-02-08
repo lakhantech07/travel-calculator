@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Google Search Console Verification -->
+    <meta name="google-site-verification" content="izYNXPlGGBUi_1RJMZq9CBWO4zRjCmqIEmMryuCbmp4" />
     <title>Travel Calculator</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
@@ -40,8 +42,8 @@
                     <option value="diesel">Diesel</option>
                     <option value="cng">CNG</option>
                 </select>
-                <label for="efficiency" class="form-label">Fuel Efficiency (km/l or km/kg for CNG)</label>
-                <input type="number" class="form-control" id="efficiency" placeholder="e.g., 20" step="0.1" required>
+                <label for="efficiency" class="form-label mt-2">Fuel Efficiency (km/l or km/kg for CNG)</label>
+                <input type="number" class="form-control" id="efficiency" placeholder="e.g., 20" step="0.1">
             </div>
             <button type="submit" class="btn btn-primary w-100">Calculate</button>
         </form>
@@ -52,27 +54,35 @@
             <p><strong>Approximate Cost:</strong> ₹<span id="cost"></span></p>
         </div>
     </div>
-
     <script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&libraries=places"></script>
     <script>
-        // Show/hide fuel options based on mode
-        document.getElementById('mode').addEventListener('change', function() {
-            const mode = this.value;
+        document.getElementById('mode').addEventListener('change', function () {
             const fuelOptions = document.getElementById('fuelOptions');
-            if (mode === 'bike' || mode === 'car') {
-                fuelOptions.style.display = 'block';
-            } else {
-                fuelOptions.style.display = 'none';
-            }
+            fuelOptions.style.display = (this.value === 'bike' || this.value === 'car') ? 'block' : 'none';
         });
-
-        document.getElementById('travelForm').addEventListener('submit', function(e) {
+        document.getElementById('travelForm').addEventListener('submit', function (e) {
             e.preventDefault();
             const start = document.getElementById('start').value;
             const destination = document.getElementById('destination').value;
             const mode = document.getElementById('mode').value;
-
+            const fuelType = document.getElementById('fuelType').value;
+            const efficiency = parseFloat(document.getElementById('efficiency').value);
             if (!start || !destination || !mode) return;
-
-            // Initialize Google Maps service
-            const service = new google.maps.Distance
+            const service = new google.maps.DistanceMatrixService();
+            const travelMode = (mode === 'train') ? google.maps.TravelMode.TRANSIT : google.maps.TravelMode.DRIVING;
+            service.getDistanceMatrix({
+                origins: [start],
+                destinations: [destination],
+                travelMode: travelMode,
+                unitSystem: google.maps.UnitSystem.METRIC
+            }, function (response, status) {
+                if (status !== 'OK') {
+                    alert('Error calculating distance');
+                    return;
+                }
+                const element = response.rows[0].elements[0];
+                const distance = element.distance.value / 1000;
+                const time = element.duration.text;
+                let cost = 0;
+                const fuelPrice = { petrol: 105, diesel: 95, cng: 85 };
+                if ((mode === 'bike' || mode === 'car')
